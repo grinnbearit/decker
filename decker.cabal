@@ -1,0 +1,44 @@
+cabal-version:      3.0
+name:               decker
+version:            0.1.0.0
+build-type:         Simple
+
+common warnings
+  ghc-options: -Wall
+
+library
+  import:          warnings
+  exposed-modules: Scryfall
+  hs-source-dirs:  src
+  build-depends:
+      aeson      >= 2.1 && < 2.3
+    , base       >= 4.18 && < 5
+    , tagsoup    >= 0.14 && < 0.15
+    , text       >= 2.0 && < 2.2
+    , time       >= 1.12 && < 1.15
+  default-language: GHC2021
+
+executable scrape-sets
+  import:          warnings
+  main-is:         Main.hs
+  hs-source-dirs:  app
+  build-depends:
+      aeson        >= 2.1 && < 2.3
+    , base         >= 4.18 && < 5
+    , bytestring   >= 0.11 && < 0.13
+    , decker
+    , http-conduit >= 2.3 && < 2.4
+    , text         >= 2.0 && < 2.2
+  default-language: GHC2021
+
+test-suite decker-test
+  import:          warnings
+  type:            exitcode-stdio-1.0
+  main-is:         Main.hs
+  hs-source-dirs:  test
+  build-depends:
+      base >= 4.18 && < 5
+    , decker
+    , text >= 2.0 && < 2.2
+    , time >= 1.12 && < 1.15
+  default-language: GHC2021
