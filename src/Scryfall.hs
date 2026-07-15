@@ -45,11 +45,23 @@ parseRow :: [Tag Text] -> Maybe Set
 parseRow row =
   case partitions isTableCell row of
     [nameCell, _cardsCell, dateCell, _languagesCell] -> do
-      setName <- elementText "span" (hasClass "set-name-text") nameCell
-      setCode <- elementText "small" (const True) nameCell
-      releaseDate <- findDate dateCell
+      (setName, setCode) <- parseNameCell nameCell
+      releaseDate <- parseDateCell dateCell
       pure Set {name = setName, code = Text.toLower setCode, releasedAt = releaseDate}
     _ -> Nothing
+
+parseNameCell :: [Tag Text] -> Maybe (Text, Text)
+parseNameCell cell = do
+  setName <- elementText "span" (hasClass "set-name-text") cell
+  setCode <- elementText "small" (const True) cell
+  pure (setName, setCode)
+
+parseDateCell :: [Tag Text] -> Maybe Day
+parseDateCell =
+  parseTimeM True defaultTimeLocale "%F"
+    . Text.unpack
+    . Text.strip
+    . innerText
 
 elementText :: Text -> ([Attribute Text] -> Bool) -> [Tag Text] -> Maybe Text
 elementText tagName attributesMatch tags =
@@ -59,14 +71,6 @@ elementText tagName attributesMatch tags =
     , name' == tagName
     , attributesMatch attributes
     ]
-
-findDate :: [Tag Text] -> Maybe Day
-findDate tags =
-  listToMaybe
-    ( mapMaybe
-        (parseTimeM True defaultTimeLocale "%F" . Text.unpack . Text.strip)
-        [text | TagText text <- tags]
-    )
 
 hasClass :: Text -> [Attribute Text] -> Bool
 hasClass wanted attributes =
