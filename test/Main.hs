@@ -12,9 +12,13 @@ import System.Exit (die)
 main :: IO ()
 main = do
   assertEqual
-    "parses the fields and normalises the code"
+    "parses fields from their cells and normalises the code"
     (Right [Set "Alpha & Friends" "tst" (fromGregorian 2025 1 31)])
     (parseSets sampleHtml)
+  assertEqual
+    "rejects a row with an unexpected number of cells"
+    (Left "No sets found; Scryfall's HTML structure may have changed")
+    (parseSets rowWithMissingCell)
   assertEqual
     "reports unexpected markup"
     (Left "No sets found; Scryfall's HTML structure may have changed")
@@ -35,9 +39,22 @@ sampleHtml =
     , "      <td><a href=\"/sets/tst\"><svg><text>ignored</text></svg>"
     , "        <span class=\"set-name-text\">Alpha &amp; Friends</span> <small>TST</small>"
     , "      </a></td>"
-    , "      <td><a href=\"/sets/tst\">42</a></td>"
+    , "      <td><a href=\"/sets/tst\">42 <small>WRONG</small> 1999-12-31</a></td>"
     , "      <td><a href=\"/sets/tst\">2025-01-31</a></td>"
+    , "      <td><span>en</span></td>"
     , "    </tr>"
     , "  </tbody>"
+    , "</table>"
+    ]
+
+rowWithMissingCell :: Text
+rowWithMissingCell =
+  Text.unlines
+    [ "<table class=\"checklist\">"
+    , "  <tr>"
+    , "    <td><span class=\"set-name-text\">Alpha</span> <small>TST</small></td>"
+    , "    <td>42</td>"
+    , "    <td>2025-01-31</td>"
+    , "  </tr>"
     , "</table>"
     ]

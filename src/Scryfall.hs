@@ -42,11 +42,14 @@ parseSets html =
     rows = partitions isTableRow (parseTags html)
 
 parseRow :: [Tag Text] -> Maybe Set
-parseRow row = do
-  setName <- elementText "span" (hasClass "set-name-text") row
-  setCode <- elementText "small" (const True) row
-  releaseDate <- findDate row
-  pure Set {name = setName, code = Text.toLower setCode, releasedAt = releaseDate}
+parseRow row =
+  case partitions isTableCell row of
+    [nameCell, _cardsCell, dateCell, _languagesCell] -> do
+      setName <- elementText "span" (hasClass "set-name-text") nameCell
+      setCode <- elementText "small" (const True) nameCell
+      releaseDate <- findDate dateCell
+      pure Set {name = setName, code = Text.toLower setCode, releasedAt = releaseDate}
+    _ -> Nothing
 
 elementText :: Text -> ([Attribute Text] -> Bool) -> [Tag Text] -> Maybe Text
 elementText tagName attributesMatch tags =
@@ -72,6 +75,10 @@ hasClass wanted attributes =
 isTableRow :: Tag Text -> Bool
 isTableRow (TagOpen "tr" _) = True
 isTableRow _ = False
+
+isTableCell :: Tag Text -> Bool
+isTableCell (TagOpen "td" _) = True
+isTableCell _ = False
 
 isClosingTag :: Text -> Tag Text -> Bool
 isClosingTag wanted (TagClose actual) = wanted == actual
