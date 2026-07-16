@@ -4,7 +4,14 @@ module Scryfall.BulkData
   ( BulkData (..)
   ) where
 
-import Data.Aeson (FromJSON (parseJSON), withObject, (.:))
+import Data.Aeson
+  ( FromJSON (parseJSON)
+  , ToJSON (toJSON)
+  , object
+  , withObject
+  , (.:)
+  , (.=)
+  )
 import Data.Text (Text)
 import Data.Time (UTCTime)
 
@@ -17,8 +24,16 @@ data BulkData = BulkData
   deriving (Eq, Show)
 
 instance FromJSON BulkData where
-  parseJSON = withObject "BulkData" $ \object ->
+  parseJSON = withObject "BulkData" $ \jsonObject ->
     BulkData
-      <$> object .: "name"
-      <*> object .: "updated_at"
-      <*> object .: "jsonl_download_uri"
+      <$> jsonObject .: "name"
+      <*> jsonObject .: "updated_at"
+      <*> jsonObject .: "jsonl_download_uri"
+
+instance ToJSON BulkData where
+  toJSON bulkData =
+    object
+      [ "name" .= bulkName bulkData
+      , "updated_at" .= updatedAt bulkData
+      , "jsonl_download_uri" .= jsonlDownloadUri bulkData
+      ]

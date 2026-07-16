@@ -3,7 +3,7 @@
 module Main (main) where
 
 import Control.Monad (unless)
-import Data.Aeson (eitherDecode)
+import Data.Aeson (eitherDecode, encode)
 import qualified Data.ByteString.Lazy.Char8 as LazyByteString
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -14,6 +14,13 @@ import System.Exit (die)
 
 main :: IO ()
 main = do
+  let expectedBulkData =
+        BulkData
+          { bulkName = "Default Cards"
+          , updatedAt = read "2026-07-15 21:10:00.13 UTC" :: UTCTime
+          , jsonlDownloadUri = "https://data.scryfall.io/default-cards.jsonl.gz"
+          }
+
   assertEqual
     "parses fields from their cells and normalises the code"
     (Right [Set "Alpha & Friends" "tst" (fromGregorian 2025 1 31)])
@@ -28,14 +35,12 @@ main = do
     (parseSets "<html><body>nothing here</body></html>")
   assertEqual
     "parses bulk data metadata"
-    ( Right
-        BulkData
-          { bulkName = "Default Cards"
-          , updatedAt = read "2026-07-15 21:10:00.13 UTC" :: UTCTime
-          , jsonlDownloadUri = "https://data.scryfall.io/default-cards.jsonl.gz"
-          }
-    )
+    (Right expectedBulkData)
     (eitherDecode bulkDataJson)
+  assertEqual
+    "round-trips bulk data metadata"
+    (Right expectedBulkData)
+    (eitherDecode (encode expectedBulkData))
   putStrLn "All tests passed"
 
 assertEqual :: (Eq a, Show a) => String -> a -> a -> IO ()

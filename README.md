@@ -33,6 +33,11 @@ so a later parser can process the file incrementally instead of loading the
 entire dataset into memory. The `.part` temporary file is renamed only after a
 successful download, preventing an interrupted request from looking complete.
 
+The metadata used for the download is saved to `data/cards-metadata.json`. On
+later runs, the download is skipped when both the card file exists and its saved
+metadata matches Scryfall's current bulk version. A missing or invalid manifest
+causes a safe full refresh.
+
 ## Why JSON?
 
 JSON is the most boring choice here, in a good way. The `aeson` package is the
