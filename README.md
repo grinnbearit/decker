@@ -21,6 +21,18 @@ Run the parser tests with:
 cabal test
 ```
 
+## Fetch card data
+
+```sh
+cabal run fetch-cards
+```
+
+This follows Scryfall's bulk-data metadata and streams the compressed Default
+Cards JSONL file to `data/cards.jsonl.gz`. Each line is one complete card object,
+so a later parser can process the file incrementally instead of loading the
+entire dataset into memory. The `.part` temporary file is renamed only after a
+successful download, preventing an interrupted request from looking complete.
+
 ## Why JSON?
 
 JSON is the most boring choice here, in a good way. The `aeson` package is the

@@ -3,10 +3,13 @@
 module Main (main) where
 
 import Control.Monad (unless)
+import Data.Aeson (eitherDecode)
+import qualified Data.ByteString.Lazy.Char8 as LazyByteString
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Data.Time (fromGregorian)
+import Data.Time (UTCTime, fromGregorian)
 import Scryfall (Set (..), parseSets)
+import Scryfall.BulkData (BulkData (..))
 import System.Exit (die)
 
 main :: IO ()
@@ -23,6 +26,16 @@ main = do
     "reports unexpected markup"
     (Left "No sets found; Scryfall's HTML structure may have changed")
     (parseSets "<html><body>nothing here</body></html>")
+  assertEqual
+    "parses bulk data metadata"
+    ( Right
+        BulkData
+          { bulkName = "Default Cards"
+          , updatedAt = read "2026-07-15 21:10:00.13 UTC" :: UTCTime
+          , jsonlDownloadUri = "https://data.scryfall.io/default-cards.jsonl.gz"
+          }
+    )
+    (eitherDecode bulkDataJson)
   putStrLn "All tests passed"
 
 assertEqual :: (Eq a, Show a) => String -> a -> a -> IO ()
@@ -57,4 +70,14 @@ rowWithMissingCell =
     , "    <td>2025-01-31</td>"
     , "  </tr>"
     , "</table>"
+    ]
+
+bulkDataJson :: LazyByteString.ByteString
+bulkDataJson =
+  LazyByteString.unlines
+    [ "{"
+    , "  \"name\": \"Default Cards\","
+    , "  \"updated_at\": \"2026-07-15T21:10:00.130+00:00\","
+    , "  \"jsonl_download_uri\": \"https://data.scryfall.io/default-cards.jsonl.gz\""
+    , "}"
     ]
