@@ -27,8 +27,31 @@ main = do
     (parseSets sampleHtml)
   assertEqual
     "rejects a row with an unexpected number of cells"
-    (Left "No sets found; Scryfall's HTML structure may have changed")
+    (Left "Could not parse set row 1: expected 4 cells, found 3")
     (parseSets rowWithMissingCell)
+  assertEqual
+    "keeps multiple valid sets in document order"
+    (Right [Set "Alpha & Friends" "tst" (fromGregorian 2025 1 31), Set "Beta" "bet" (fromGregorian 2025 1 31)])
+    (parseSets (sampleHtml <> Text.replace "Alpha &amp; Friends" "Beta" (Text.replace "TST" "BET" sampleHtml)))
+  assertEqual
+    "ignores headers and unrelated rows"
+    (Right [Set "Alpha & Friends" "tst" (fromGregorian 2025 1 31)])
+    (parseSets (unrelatedRows <> sampleHtml <> unrelatedRows))
+  assertEqual
+    "counts headers and unrelated rows in error locations"
+    (Left "Could not parse set row 3: expected 4 cells, found 3")
+    (parseSets (unrelatedRows <> rowWithMissingCell))
+  mapM_ assertMalformedRow
+    [ ("missing cell", rowWithMissingCell, "expected 4 cells, found 3")
+    , ("extra cell", Text.replace "</tr>" "<td>extra</td></tr>" sampleHtml, "expected 4 cells, found 5")
+    , ("missing name", Text.replace "set-name-text" "changed-class" sampleHtml, "missing or empty set name")
+    , ("empty name", Text.replace "Alpha &amp; Friends" "   " sampleHtml, "missing or empty set name")
+    , ("missing code", Text.replace "<small>TST</small>" "" sampleHtml, "missing or empty set code")
+    , ("empty code", Text.replace "<small>TST</small>" "<small> </small>" sampleHtml, "missing or empty set code")
+    , ("invalid date", Text.replace "2025-01-31" "not-a-date" sampleHtml, "invalid release date \"not-a-date\"; expected YYYY-MM-DD")
+    , ("impossible date", Text.replace "2025-01-31" "2025-02-30" sampleHtml, "invalid release date \"2025-02-30\"; expected YYYY-MM-DD")
+    , ("empty date", Text.replace "2025-01-31" "" sampleHtml, "invalid release date \"\"; expected YYYY-MM-DD")
+    ]
   assertEqual
     "reports unexpected markup"
     (Left "No sets found; Scryfall's HTML structure may have changed")
@@ -42,6 +65,17 @@ main = do
     (Right expectedBulkData)
     (eitherDecode (encode expectedBulkData))
   putStrLn "All tests passed"
+
+assertMalformedRow :: (String, Text, String) -> IO ()
+assertMalformedRow (label, malformedHtml, reason) = do
+  assertEqual
+    ("rejects partial results for " <> label)
+    (Left ("Could not parse set row 2: " <> reason))
+    (parseSets (sampleHtml <> malformedHtml))
+  assertEqual
+    ("rejects a leading malformed row for " <> label)
+    (Left ("Could not parse set row 1: " <> reason))
+    (parseSets (malformedHtml <> sampleHtml))
 
 assertEqual :: (Eq a, Show a) => String -> a -> a -> IO ()
 assertEqual label expected actual =
@@ -76,6 +110,11 @@ rowWithMissingCell =
     , "  </tr>"
     , "</table>"
     ]
+
+unrelatedRows :: Text
+unrelatedRows =
+  "<table><tr><th>Name</th><th>Cards</th><th>Date</th><th>Languages</th></tr>"
+    <> "<tr><td>Unrelated</td><td>42</td><td>2025-01-31</td><td>en</td></tr></table>"
 
 bulkDataJson :: LazyByteString.ByteString
 bulkDataJson =

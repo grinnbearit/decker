@@ -7,7 +7,7 @@ module Scryfall
 
 import Data.Aeson (ToJSON (toJSON), object, (.=))
 import Data.List (tails)
-import Data.Maybe (listToMaybe, mapMaybe)
+import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Data.Time (Day, defaultTimeLocale, parseTimeM)
@@ -33,28 +33,52 @@ instance ToJSON Set where
 --
 -- Keeping this function pure makes it possible to test the interesting part of
 -- the scraper without making a network request.
+-- Rows with a set-name marker or a /sets/ link must parse successfully; headers
+-- and unrelated rows are ignored. Row numbers refer to all HTML table rows.
 parseSets :: Text -> Either String [Set]
-parseSets html =
-  case mapMaybe parseRow rows of
+parseSets html = do
+  sets <- traverse parseSetRow setRows
+  case sets of
     [] -> Left "No sets found; Scryfall's HTML structure may have changed"
-    sets -> Right sets
+    _ -> Right sets
   where
-    rows = partitions isTableRow (parseTags html)
+    rows = map (takeWhile (not . isClosingTag "tr")) (partitions isTableRow (parseTags html))
+    setRows = filter (any isSetMarker . snd) (zip [1 :: Int ..] rows)
+    parseSetRow (rowNumber, row) =
+      case parseRow row of
+        Left message -> Left ("Could not parse set row " <> show rowNumber <> ": " <> message)
+        Right set -> Right set
 
-parseRow :: [Tag Text] -> Maybe Set
+isSetMarker :: Tag Text -> Bool
+isSetMarker (TagOpen tag attributes) =
+  hasClass "set-name-text" attributes
+    || (tag == "a" && maybe False (Text.isPrefixOf "/sets/") (lookup "href" attributes))
+isSetMarker _ = False
+
+parseRow :: [Tag Text] -> Either String Set
 parseRow row =
   case partitions isTableCell row of
     [nameCell, _cardsCell, dateCell, _languagesCell] -> do
       (setName, setCode) <- parseNameCell nameCell
-      releaseDate <- parseDateCell dateCell
+      releaseDate <-
+        maybe
+          (Left ("invalid release date " <> show (Text.strip (innerText dateCell)) <> "; expected YYYY-MM-DD"))
+          Right
+          (parseDateCell dateCell)
       pure Set {name = setName, code = Text.toLower setCode, releasedAt = releaseDate}
-    _ -> Nothing
+    cells -> Left ("expected 4 cells, found " <> show (length cells))
 
-parseNameCell :: [Tag Text] -> Maybe (Text, Text)
+parseNameCell :: [Tag Text] -> Either String (Text, Text)
 parseNameCell cell = do
-  setName <- elementText "span" (hasClass "set-name-text") cell
-  setCode <- elementText "small" (const True) cell
+  setName <- requiredText "set name" (elementText "span" (hasClass "set-name-text") cell)
+  setCode <- requiredText "set code" (elementText "small" (const True) cell)
   pure (setName, setCode)
+
+requiredText :: String -> Maybe Text -> Either String Text
+requiredText label value =
+  case value of
+    Just text | not (Text.null text) -> Right text
+    _ -> Left ("missing or empty " <> label)
 
 parseDateCell :: [Tag Text] -> Maybe Day
 parseDateCell =
