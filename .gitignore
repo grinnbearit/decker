@@ -1,6 +1,11 @@
 dist-newstyle/
-sets.json
+/sets.json
 data/
+
+# Generated card-sheet images; keep the reusable JSON indexes.
+sheets/**/*.png
+sheets/**/*.jpg
+sheets/**/*.jpeg
 
 # Local artifacts left over from the Clojure version.
 .nrepl-port

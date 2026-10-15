@@ -5,7 +5,7 @@ module Scryfall
   , parseSets
   ) where
 
-import Data.Aeson (ToJSON (toJSON), object, (.=))
+import Data.Aeson (FromJSON (parseJSON), ToJSON (toJSON), object, withObject, (.:), (.=))
 import Data.List (tails)
 import Data.Maybe (listToMaybe)
 import Data.Text (Text)
@@ -20,6 +20,10 @@ data Set = Set
   , releasedAt :: Day
   }
   deriving (Eq, Show)
+
+instance FromJSON Set where
+  parseJSON = withObject "Set" $ \o ->
+    Set <$> o .: "name" <*> (Text.toLower <$> o .: "code") <*> o .: "released_at"
 
 instance ToJSON Set where
   toJSON set =

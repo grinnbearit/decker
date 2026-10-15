@@ -8,6 +8,9 @@ import qualified Data.ByteString.Lazy.Char8 as LazyByteString
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Data.Time (UTCTime, fromGregorian)
+import DeckTest (runDeckTests)
+import SheetTest (runSheetTests)
+import WorkflowTest (runWorkflowTests)
 import Scryfall (Set (..), parseSets)
 import Scryfall.BulkData (BulkData (..))
 import System.Exit (die)
@@ -64,6 +67,9 @@ main = do
     "round-trips bulk data metadata"
     (Right expectedBulkData)
     (eitherDecode (encode expectedBulkData))
+  runDeckTests
+  runSheetTests
+  runWorkflowTests
   putStrLn "All tests passed"
 
 assertMalformedRow :: (String, Text, String) -> IO ()
