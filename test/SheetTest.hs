@@ -15,7 +15,7 @@ import Decker.Printing (Printing (..))
 import Decker.Sheets.Image (renderSheet)
 import Decker.Sheets.Index
 import Decker.Sheets.Plan
-import Decker.TTS (buildTTS, defaultBackUrl)
+import Decker.TTS (buildTTS)
 import Scryfall.Card
 import Scryfall.CardFile (readCards)
 import System.Exit (die)
@@ -47,7 +47,7 @@ runSheetTests = do
   equal "only identical source URLs deduplicate; shared illustration does not" [2] (map (length . snd) sharedPages)
   equal "identical URLs share a slot" (indexedFaces (head (indexCards shared))) (indexedFaces (indexCards shared !! 1))
   let published = publish index
-      build indexes = buildTTS indexes "Sheet deck" defaultBackUrl
+      build indexes = buildTTS indexes "Sheet deck"
       deckCards = [card 1, card 1, card 69, card 70, card 187]
   equal "sheet indexes are required" (Left "At least one sheet index is required") (build [] [card 1])
   equal "empty deck fails" (Left "Cannot generate an empty TTS deck") (build [published] [])
@@ -59,6 +59,11 @@ runSheetTests = do
   equal "contained IDs agree" (field "DeckIDs" deck) (toJSON (map (field "CardID") objects))
   equal "ten columns" (toJSON (10 :: Int)) (field "NumWidth" (field "1" sheets))
   equal "seven rows" (toJSON (7 :: Int)) (field "NumHeight" (field "1" sheets))
+  equal "each page supplies its back" (map (String . backUrl) ["tst-001.png", "tst-002.png", "tst-003.png"])
+    [field "BackURL" (field key sheets) | key <- ["1", "2", "3"]]
+  equal "contained cards retain their sheet's back" (map (String . backUrl)
+    ["tst-001.png", "tst-001.png", "tst-001.png", "tst-002.png", "tst-003.png"])
+    [field "BackURL" (field key (field "CustomDeck" obj)) | (key, obj) <- zip ["1", "1", "1", "2", "3"] objects]
   equal "sheet cards use the common hidden back" (Bool True) (field "BackIsHidden" (field "1" sheets))
   equal "names retained" (String (cardName (card 1))) (field "Nickname" (head objects))
   equal "deck title retained" (String "Sheet deck") (field "Nickname" deck)
@@ -70,9 +75,16 @@ runSheetTests = do
     (field "FaceURL" (field "1" (field "CustomDeck" (top withoutSource))))
   left "missing printing fails" (build [published] [card 188])
   left "overlapping indexes fail" (build [published, published] [card 1])
-  let unusedUnpublished = published {indexSheets = head (indexSheets published) : [s {sheetUrl = Nothing} | s <- tail (indexSheets published)]}
+  let unusedUnpublished = published {indexSheets = head (indexSheets published) : [s {sheetUrl = Nothing, sheetBackUrl = Nothing} | s <- tail (indexSheets published)]}
   _ <- right (build [unusedUnpublished] [card 1])
   left "used unpublished page fails" (build [unusedUnpublished] [card 70])
+  mapM_ (\url -> left "missing or invalid back fails" (build
+    [published {indexSheets = [s {sheetBackUrl = url} | s <- indexSheets published]}] [card 1]))
+    [Nothing, Just "", Just "   ", Just "file:///back.png", Just "https://example.test/bad back.png"]
+  legacySheet <- right (eitherDecode "{\"file\":\"tst-001.png\",\"url\":\"https://example.test/front.png\",\"columns\":10,\"rows\":7}")
+  equal "older sheet entries read with an unset back" Nothing (sheetBackUrl legacySheet)
+  left "older entries require an explicit back before conversion"
+    (build [published {indexSheets = legacySheet : tail (indexSheets published)}] [card 1])
   let badSlot slot = index {indexCards = [(head (indexCards index)) {indexedFaces = [slot]}]}
   mapM_ (left "bad or reserved slot fails" . validateIndex . badSlot)
     [Slot "tst-001.png" (-1), Slot "tst-001.png" 69, Slot "missing.png" 0]
@@ -83,8 +95,15 @@ runSheetTests = do
   (other, _) <- right (planSheets "other" [otherCard])
   mixed <- right (build [published, publish other] [card 1, otherCard, card 70])
   equal "multiple sets allocate distinct sheet IDs" (toJSON ([100,200,300] :: [Int])) (field "DeckIDs" (top mixed))
-  -- Put a DFC across the page boundary, with both faces still sharing a
-  -- hidden card back and retaining their independent metadata.
+  let sameFront = (publish other) {indexSheets =
+        [s {sheetUrl = sheetUrl (head (indexSheets published))} | s <- indexSheets (publish other)]}
+  differentBacks <- right (build [published, sameFront] [card 1, otherCard])
+  equal "same front with different backs remains distinct" (toJSON ([100,200] :: [Int]))
+    (field "DeckIDs" (top differentBacks))
+  equal "shared front keeps second back" (String (backUrl "other-001.png"))
+    (field "BackURL" (field "2" (field "CustomDeck" (top differentBacks))))
+  -- Put a DFC across the page boundary; each state uses its sheet's back
+  -- while retaining independent metadata.
   let double = (head (filter ((== "double") . cardId) fixtures)) {cardPrinting = Printing "tst" "69"}
       split = (head (filter ((== "split") . cardId) fixtures)) {cardPrinting = Printing "tst" "70"}
   (facesIndex, facesPages) <- right (planSheets "tst" (take 68 cards <> [double, split]))
@@ -95,9 +114,12 @@ runSheetTests = do
   equal "DFC front at end of first sheet" (toJSON (168 :: Int)) (field "CardID" front)
   equal "DFC reverse on next sheet" (toJSON (200 :: Int)) (field "CardID" back)
   equal "DFC back name" (String "Night") (field "Nickname" back)
-  equal "DFC hidden back" (String defaultBackUrl) (field "BackURL" (field "2" (field "CustomDeck" back)))
-  customBack <- right (buildTTS [publish facesIndex] "Double" "https://example.test/custom-back.png" [double])
-  equal "custom hidden back applies to alternate states" (String "https://example.test/custom-back.png")
+  equal "DFC front uses first sheet back" (String (backUrl "tst-001.png"))
+    (field "BackURL" (field "1" (field "CustomDeck" front)))
+  equal "DFC alternate state uses second sheet back" (String (backUrl "tst-002.png"))
+    (field "BackURL" (field "2" (field "CustomDeck" back)))
+  customBack <- right (buildTTS [publish facesIndex] "Double" [double])
+  equal "single DFC also keeps alternate state's back" (String (backUrl "tst-002.png"))
     (field "BackURL" (field "2" (field "CustomDeck" (field "2" (field "States" (top customBack))))))
   equal "split follows DFC back" (toJSON ([168,168,201] :: [Int])) (field "DeckIDs" (top faceTTS))
   single <- right (build [publish facesIndex] [split])
@@ -127,7 +149,12 @@ runSheetTests = do
   putStrLn "Sheet generation tests passed"
 
 publish :: SheetIndex -> SheetIndex
-publish index = index {indexSheets = [s {sheetUrl = Just ("https://example.test/" <> sheetFile s)} | s <- indexSheets index]}
+publish index = index {indexSheets =
+  [s {sheetUrl = Just ("https://example.test/" <> sheetFile s), sheetBackUrl = Just (backUrl (sheetFile s))}
+  | s <- indexSheets index]}
+
+backUrl :: Text -> Text
+backUrl file = "https://example.test/backs/" <> file
 
 right :: Either String a -> IO a
 right = either die pure

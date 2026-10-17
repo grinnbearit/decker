@@ -92,11 +92,15 @@ testCommands fixtures sets = do
     indexes <- readIndexes [path]
     let index = head indexes
     equal "simple sheet filenames" [filename] (map sheetFile (indexSheets index))
+    equal "new sheets leave back URLs to fill in" [Nothing] (map sheetBackUrl (indexSheets index))
     doesFileExist ("sheets" </> Text.unpack filename) >>= equal "PNG is beside index" True
     -- Encoding keeps URLs readable and round-trips the generated index.
     equal "readable index round trip" (Right index) (eitherDecode (encodeIndex index))
     Bytes.writeFile path (encodeIndex index
-      {indexSheets = [s {sheetUrl = Just ("https://example.test/hosted/" <> sheetFile s)} | s <- indexSheets index]})
+      {indexSheets = [s
+        {sheetUrl = Just ("https://example.test/hosted/" <> sheetFile s)
+        , sheetBackUrl = Just ("https://example.test/backs/" <> lower <> ".png")}
+        | s <- indexSheets index]})
   savedIndex <- readBytes "sheets/rqs.sheets.json"
   savedImage <- readBytes "sheets/rqs-001.png"
   (_, alreadyExists) <- command False "set-to-sheets" ["RQS"]
@@ -115,6 +119,12 @@ testCommands fixtures sets = do
   let deck = head (array (field "ObjectStates" value))
   equal "deck title keeps basename" (String "Test deck") (field "Nickname" deck)
   equal "CLI copies reuse slots across sets" (toJSON ([100,100,101,201,201] :: [Int])) (field "DeckIDs" deck)
+  equal "CLI uses per-set backs" (map String ["https://example.test/backs/rqs.png", "https://example.test/backs/old.png"])
+    [field "BackURL" (field key (field "CustomDeck" deck)) | key <- ["1", "2"]]
+  equal "CLI contained cards carry the correct back"
+    (map String (replicate 3 "https://example.test/backs/rqs.png" <> replicate 2 "https://example.test/backs/old.png"))
+    [field "BackURL" (field key (field "CustomDeck" obj))
+    | (key, obj) <- zip ["1", "1", "1", "2", "2"] (array (field "ContainedObjects" deck))]
   equal "card names survive the entire pipeline"
     (map String ["Island", "Island", "Island", "Icatian Infantry", "Icatian Infantry"])
     (map (field "Nickname") (array (field "ContainedObjects" deck)))
@@ -140,6 +150,12 @@ testCommands fixtures sets = do
   (_, noUrl) <- command False "arena-to-tts" args
   equal "missing upload URLs are reported" True ("public image URL" `isInfixOf` noUrl)
   readBytes "Test deck.json" >>= equal "missing upload URLs preserve output" original
+  Bytes.writeFile "hosted sheets/rqs.sheets.json" (encodeIndex unpublished
+    {indexSheets = [s {sheetBackUrl = Nothing} | s <- indexSheets unpublished]})
+  (_, noBack) <- command False "arena-to-tts" args
+  equal "missing backs identify field and sheet" True
+    (all (`isInfixOf` noBack) ["back_url", "rqs-001.png"])
+  readBytes "Test deck.json" >>= equal "missing backs preserve output" original
   Bytes.writeFile (imageCachePath "data/images" "https://example.test/plains-a.png") "bad cached image"
   _ <- command False "set-to-sheets" ["NEW"]
   doesFileExist "sheets/new.sheets.json" >>= equal "failed image generation does not publish an index" False

@@ -157,14 +157,26 @@ This keeps certificate verification enabled and leaves your shell configuration
 unchanged. Cached downloads are reused. If the custom bundle is required for
 your network, update it with the appropriate trusted CA certificates instead.
 
-Upload the PNGs to Drive and make them readable by your players. In
-`sheets/fem.sheets.json`, replace each sheet's `"url": null` with its public image URL:
+Upload the sheet PNGs and a card-back PNG to Drive and make them readable by your
+players. In `sheets/fem.sheets.json`, fill in each sheet's `url` and `back_url`:
 
 ```json
 "sheets": [
-  {"file": "fem-001.png", "url": "YOUR_PUBLIC_IMAGE_URL", "columns": 10, "rows": 7}
+  {
+    "file": "fem-001.png",
+    "url": "YOUR_PUBLIC_SHEET_IMAGE_URL",
+    "back_url": "YOUR_PUBLIC_CARD_BACK_IMAGE_URL",
+    "columns": 10,
+    "rows": 7
+  }
 ]
 ```
+
+The back is a single card image, shared by every slot on that sheet. Reuse the
+same uploaded back URL across sheets, or choose a different back for each sheet.
+New indexes leave both URLs `null`; both must be filled in for any sheet a deck
+uses. For older indexes, add `back_url` to each sheet entry. The bundled indexes
+explicitly retain the previous back URL until you replace it with your own.
 
 Use the kind of Drive image URL you've verified in TTS; a browser preview link
 may return an HTML page instead of image bytes. Uploading and sharing are manual
@@ -238,9 +250,10 @@ Put the JSON in TTS's Saved Objects folder and load it through Objects → Saved
 Objects. TTS loads card images from their URLs when you import the object.
 
 Normal and split cards use their shared image. Double-faced cards have alternate
-TTS states and a common hidden card back. A one-card list generates a single
-card object. The default card back is inherited from the Clojure generator;
-`--back-url` overrides it.
+TTS states; each state uses the hidden back from its referenced sheet. A one-card
+list generates a single card object. All card backs come from the sheet indexes;
+there is no hardcoded fallback or `--back-url` override. After changing an index's
+back URL, run `arena-to-tts` again to include it in the saved object.
 
 Both programs accept blank lines, `#`/`//` full-line comments, and an optional
 `Deck` header. They handle one deck at a time: sideboard/commander section

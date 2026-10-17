@@ -16,7 +16,7 @@ main = runCommand usage $ \args -> do
   options <- either die pure (foldM applyOption (SheetBuildOptions "data/cards.jsonl.gz" "sheets" "data/images") flags)
   result <- generateSheets putStrLn options (Text.pack input)
   putStrLn ("Wrote " <> show (buildSheetCount result) <> " sheets for " <> show (length (buildCards result)) <> " printings to " <> outputDirectory options)
-  putStrLn ("Upload the PNGs, then fill in each sheet's url in " <> buildIndexPath result)
+  putStrLn ("Upload the PNGs and a card back, then fill in each sheet's url and back_url in " <> buildIndexPath result)
   printSetSummary (buildCards result)
 
 applyOption :: SheetBuildOptions -> (String, String) -> Either String SheetBuildOptions
@@ -36,7 +36,8 @@ usage = unlines
   , ""
   , "Creates 10x7 RGB sheets with 69 usable slots, 400x560 pixels per card."
   , "English paper printings only. Both faces of double-faced cards get slots."
-  , "Upload the PNGs and edit the index's url fields to their public image URLs."
+  , "Upload the PNGs and a card back; fill in each sheet's url and back_url."
+  , "Reuse one back URL across sheets, or choose a different back for each."
   , "arena-to-tts finds indexes in ./sheets, or via --sheets-dir DIR."
   , "Existing indexes are kept."
   ]

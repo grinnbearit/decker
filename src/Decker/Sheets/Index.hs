@@ -19,7 +19,8 @@ import System.FilePath ((</>))
 data SheetIndex = SheetIndex { indexSheets :: [Sheet], indexCards :: [SheetCard] }
   deriving (Eq, Show)
 data Sheet = Sheet
-  { sheetFile :: Text, sheetUrl :: Maybe Text, sheetColumns :: Int, sheetRows :: Int }
+  { sheetFile :: Text, sheetUrl :: Maybe Text, sheetBackUrl :: Maybe Text
+  , sheetColumns :: Int, sheetRows :: Int }
   deriving (Eq, Show)
 data SheetCard = SheetCard
   { indexedId :: Text, indexedPrinting :: Printing, indexedName :: Text, indexedFaces :: [Slot] }
@@ -27,7 +28,7 @@ data SheetCard = SheetCard
 data Slot = Slot { slotSheet :: Text, slotNumber :: Int }
   deriving (Eq, Show)
 data ImageRef = ImageRef
-  { imageUrl :: Text, imageColumns :: Int, imageRows :: Int, imageSlot :: Int }
+  { imageUrl :: Text, imageBackUrl :: Text, imageColumns :: Int, imageRows :: Int, imageSlot :: Int }
   deriving (Eq, Ord, Show)
 
 instance ToJSON SheetIndex where
@@ -39,9 +40,12 @@ instance FromJSON SheetIndex where
     index <- SheetIndex <$> o .: "sheets" <*> o .: "cards"
     either fail (const (pure index)) (validateIndex index)
 instance ToJSON Sheet where
-  toJSON s = object ["file" .= sheetFile s, "url" .= sheetUrl s, "columns" .= sheetColumns s, "rows" .= sheetRows s]
+  toJSON s = object
+    [ "file" .= sheetFile s, "url" .= sheetUrl s, "back_url" .= sheetBackUrl s
+    , "columns" .= sheetColumns s, "rows" .= sheetRows s ]
 instance FromJSON Sheet where
-  parseJSON = withObject "sheet" $ \o -> Sheet <$> o .: "file" <*> o .:? "url" <*> o .: "columns" <*> o .: "rows"
+  parseJSON = withObject "sheet" $ \o -> Sheet <$> o .: "file" <*> o .:? "url"
+    <*> o .:? "back_url" <*> o .: "columns" <*> o .: "rows"
 instance ToJSON SheetCard where
   toJSON c = object
     [ "id" .= indexedId c, "set" .= printingSet (indexedPrinting c)
@@ -104,11 +108,13 @@ sheetImages indexes cards = do
       pure (cardId card, refs)
     resolveSlot sheets slot = case filter ((== slotSheet slot) . sheetFile) sheets of
       [s] -> do
-        url <- case Text.strip <$> sheetUrl s of
-          Just u | any (`Text.isPrefixOf` u) ["https://", "http://"] && not (Text.any (`elem` [' ', '\n', '\r', '\t']) u) -> Right u
-          _ -> Left ("Add a public image URL to the sheet index for " <> Text.unpack (sheetFile s))
-        pure (ImageRef url (sheetColumns s) (sheetRows s) (slotNumber slot))
+        url <- publicUrl s "url" (sheetUrl s)
+        backUrl <- publicUrl s "back_url" (sheetBackUrl s)
+        pure (ImageRef url backUrl (sheetColumns s) (sheetRows s) (slotNumber slot))
       _ -> Left "Invalid sheet reference"
+    publicUrl s field value = case Text.strip <$> value of
+      Just u | any (`Text.isPrefixOf` u) ["https://", "http://"] && not (Text.any (`elem` [' ', '\n', '\r', '\t']) u) -> Right u
+      _ -> Left ("Add a public image URL to " <> field <> " in the sheet index for " <> Text.unpack (sheetFile s))
 
 -- One sheet per line makes the handful of upload URLs easy to edit, even for
 -- a large set. Card coordinates are generated and should be left untouched.

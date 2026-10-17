@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Decker.TTS (buildTTS, defaultBackUrl) where
+module Decker.TTS (buildTTS) where
 
 import Data.Aeson (Value, object, (.=))
 import qualified Data.Aeson.Key as Key
@@ -11,14 +11,10 @@ import qualified Data.Text as Text
 import Decker.Sheets.Index (ImageRef (..), SheetIndex, sheetImages)
 import Scryfall.Card
 
--- Same card back as the Clojure generator; callers can supply their own URL.
-defaultBackUrl :: Text
-defaultBackUrl = "http://cloud-3.steamusercontent.com/ugc/998016607072060763/7AFEF2CE9E7A7DB735C93CF33CC4C378CBF4B20D/"
-
 -- | CardID = sheet ID * 100 + zero-based slot. IDs are allocated across all
 -- referenced sheets, so mixing sets cannot collide. Copies reuse their slot.
-buildTTS :: [SheetIndex] -> Text -> Text -> [Card] -> Either String Value
-buildTTS indexes title backUrl cards
+buildTTS :: [SheetIndex] -> Text -> [Card] -> Either String Value
+buildTTS indexes title cards
   | null cards = Left "Cannot generate an empty TTS deck"
   | null indexes = Left "At least one sheet index is required"
   | otherwise = do
@@ -45,12 +41,12 @@ buildTTS indexes title backUrl cards
     allocate sheets (card, images) =
       let (next, refs) = mapAccumL allocateImage sheets images in (next, (card, refs))
     allocateImage sheets ref =
-      let key = (imageUrl ref, imageColumns ref, imageRows ref)
+      let key = (imageUrl ref, imageBackUrl ref, imageColumns ref, imageRows ref)
           index = Map.findWithDefault (Map.size sheets + 1) key sheets
        in (Map.insert key index sheets, (index, ref))
     ttsId (index, ref) = index * 100 + imageSlot ref
     sheet ref = object
-      [ "FaceURL" .= imageUrl ref, "BackURL" .= backUrl
+      [ "FaceURL" .= imageUrl ref, "BackURL" .= imageBackUrl ref
       , "NumWidth" .= imageColumns ref, "NumHeight" .= imageRows ref
       , "BackIsHidden" .= True, "UniqueBack" .= False, "Type" .= (0 :: Int)
       ]

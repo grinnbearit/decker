@@ -21,7 +21,7 @@ planSheets setCode cards = do
       pages = zipWith (\n images -> (setCode <> "-" <> Text.justifyRight 3 '0' (Text.pack (show n)) <> ".png", images))
         [1 :: Int ..] (chunksOf 69 urls)
       slots = Map.fromList [(url, Slot file slot) | (file, images) <- pages, (slot, url) <- zip [0..] images]
-      index = SheetIndex [Sheet file Nothing 10 7 | (file, _) <- pages]
+      index = SheetIndex [Sheet file Nothing Nothing 10 7 | (file, _) <- pages]
         [SheetCard (cardId c) (cardPrinting c) (cardName c) (map (slots Map.!) images) | (c, images) <- definitions]
   validateIndex index
   pure (index, pages)
