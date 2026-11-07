@@ -21,10 +21,10 @@ them. Compare parsed data and meaningful output fields, not JSON key order.
 
 1. **Baseline and parser — implemented.** Minimal `project.clj`, REPL
    examples, and separate MTGO/Arena parsers. Review the data shape before adding lookup.
-2. **Card data and exact lookup.** Start with `test/fixtures/cards.jsonl`, then
-   stream JSONL/gzip snapshots while the reader is open. Retain only needed cards;
-   detect malformed rows and damaged gzip input. Resolve exact printings and
-   multi-face aliases without set metadata.
+2. **Card data and exact lookup — in progress.** In-memory lookup of a single
+   Arena entry is implemented. Next, read `test/fixtures/cards.jsonl` into card
+   maps. Then stream JSONL/gzip snapshots while the reader is open, retaining
+   only needed cards and detecting malformed rows and damaged gzip input.
 3. **Printing selection and Arena output.** Add set ranges, exclusions, artwork
    cycling, stable ordering, and a thin command entry point. Complete the first
    offline workflow using existing snapshots and `sets.json`.
@@ -67,9 +67,7 @@ not claim to implement the entire table.
 
 `:printing` is `nil` for name-only entries. Keep rows in a vector, including
 duplicates, so resolution can later account for artwork cycling. Collapse name
-whitespace while preserving spelling and case. Name matching belongs to the
-lookup slice; Unicode case folding should be checked against the Haskell behavior
-there rather than assumed equivalent to lowercasing.
+whitespace while preserving spelling and case. Lookup compares names separately.
 
 Public functions are `decker.decklist/parse-mtgo` and `parse-arena`. They
 accept strings and either return the full vector or throw `ex-info`. Errors carry
@@ -94,6 +92,19 @@ preserved; comments are only recognized at the start of a line after whitespace.
 Run `lein test`. To explore, run `lein repl` and evaluate the examples in
 `dev/decker/repl.clj`. File reads happen in the caller, not inside the parser.
 
+## Exact lookup in memory
+
+`(decker.catalogue/lookup-printing entry cards)` returns the original card map
+for a single English printing. Card maps use `:lang "en"`, `:name`, and the
+same `:printing` shape as the entry. Optional `:faces` are maps with `:name`.
+The caller keeps the quantity on the entry. No set metadata or file access is
+needed. Multiple English records at the same coordinates are ambiguous, even
+if only one name matches.
+
+Lookup accepts the full name or the first face's name. It collapses whitespace
+and lowercases with the root locale. This differs from Haskell's full Unicode
+case folding for cases such as `ß` versus `ss`.
+
 ## Local verification after switching to Leiningen
 
 On 2026-10-26, Leiningen 2.12.0 ran all 8 parser tests (41 assertions) successfully
@@ -106,9 +117,6 @@ lein -o update-in : assoc :dependencies '[[org.clojure/clojure "1.12.4"]]' -- te
 On 2026-10-27, the separate MTGO/Arena parsers passed 10 tests (69 assertions)
 using the same override, covering both grammars and their shared input conventions.
 
-The project remains pinned to the latest stable release, Clojure 1.12.6, as listed
-on the [official downloads page](https://clojure.org/releases/downloads).
-Verification on 1.12.6 is pending: Maven downloads failed with a Java certificate
-trust error, including when supplying the CA bundle configured in the shell.
-Resolve that local trust configuration and rerun `lein test` to verify the pinned
-runtime. No global certificate settings were changed.
+On 2026-11-07, plain `lein test` passed all 13 parser and catalogue tests (78
+assertions) on the pinned Clojure 1.12.6 runtime. The version override is no
+longer needed locally.

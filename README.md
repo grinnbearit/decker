@@ -5,9 +5,9 @@ objects, with reusable hosted artwork sheets.
 
 ## Incremental Clojure rebuild
 
-The `Clojure` branch rebuilds the project one small feature at a time. The first
-slice is a pure decklist parser; printing selection, downloads, image rendering,
-and TTS generation still use the Haskell implementation described below.
+The `Clojure` branch parses decklists and looks up exact Arena printings in
+memory. Printing selection, downloads, image rendering, and TTS generation
+still use the Haskell implementation described below.
 See [the rebuild plan](docs/clojure-rebuild.md) for the baseline and checkpoints.
 
 Use Java 17+ and Leiningen. Clojure 1.12.6 is pinned in `project.clj`.
@@ -40,6 +40,19 @@ MTGO treats everything after the count as the name; it does not infer printings.
 Both functions accept text and return a vector of maps. Invalid input throws
 `ExceptionInfo` with a readable message and structured `ex-data`, including the
 source line when applicable. More examples are in [dev/decker/repl.clj](dev/decker/repl.clj).
+
+To look up a printing, pass one parsed Arena entry and a collection of cards:
+
+```clojure
+(require '[decker.catalogue :as catalogue])
+(def island {:name "Island" :lang "en" :printing {:set "rqs" :collector-number "55"}})
+(catalogue/lookup-printing (first (decklist/parse-arena "2 Island (RQS) 55")) [island])
+;; => the island map; the quantity stays on the deck entry
+```
+
+Lookup checks the English printing's set and collector number before comparing
+names. This lets it distinguish a missing printing from a name typo at a known
+printing. A name mismatch reports the decklist line and the actual card name.
 
 ### Haskell reference implementation
 
