@@ -7,6 +7,9 @@ sheets/**/*.png
 sheets/**/*.jpg
 sheets/**/*.jpeg
 
-# Local artifacts left over from the Clojure version.
+# Local Clojure artifacts.
+.cpcache/
+.lein-failures
+.lein-repl-history
 .nrepl-port
 target/

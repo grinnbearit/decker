@@ -1,8 +1,52 @@
 # Decker
 
-A small Haskell learning project that scrapes the set name, edition code, and
-release date from [Scryfall's sets page](https://scryfall.com/sets), and downloads
-bulk card data to convert decklists into Tabletop Simulator objects.
+Decker uses Scryfall card data to convert decklists into Tabletop Simulator
+objects, with reusable hosted artwork sheets.
+
+## Incremental Clojure rebuild
+
+The `Clojure` branch rebuilds the project one small feature at a time. The first
+slice is a pure decklist parser; printing selection, downloads, image rendering,
+and TTS generation still use the Haskell implementation described below.
+See [the rebuild plan](docs/clojure-rebuild.md) for the baseline and checkpoints.
+
+Use Java 17+ and Leiningen. Clojure 1.12.6 is pinned in `project.clj`.
+From the project root:
+
+```sh
+lein test
+lein repl
+```
+
+The first command runs the Clojure tests. In the REPL started by the second:
+
+```clojure
+(require '[decker.decklist :as decklist])
+
+(decklist/parse-mtgo "4 Icatian Javelineers\n20 Plains")
+;; => [{:line 1 :quantity 4 :name "Icatian Javelineers" :printing nil}
+;;     {:line 2 :quantity 20 :name "Plains" :printing nil}]
+
+(decklist/parse-arena "2 Island (RQS) 55")
+;; => [{:line 1 :quantity 2 :name "Island"
+;;      :printing {:set "rqs" :collector-number "55"}}]
+
+(decklist/parse-arena (slurp "examples/arena.txt"))
+```
+
+Choose the parser for the input format: `parse-mtgo` reads `count name`, while
+`parse-arena` requires `count name (SET) collector-number` on every row.
+MTGO treats everything after the count as the name; it does not infer printings.
+Both functions accept text and return a vector of maps. Invalid input throws
+`ExceptionInfo` with a readable message and structured `ex-data`, including the
+source line when applicable. More examples are in [dev/decker/repl.clj](dev/decker/repl.clj).
+
+### Haskell reference implementation
+
+The following commands and documentation describe the existing Haskell version,
+which remains runnable during the rebuild. It scrapes set names, edition codes,
+and release dates from [Scryfall's sets page](https://scryfall.com/sets), and
+downloads bulk card data for the conversion workflows.
 
 ## Run it
 
