@@ -26,17 +26,19 @@
 (deftest bad-row-location
   (let [file (File/createTempFile "decker-cards-" ".jsonl")]
     (try
-      (doseq [[row error-type] [["{" ::card-file/invalid-json]
-                                [(str sample-row " {}") ::card-file/invalid-json]
-                                ["[]" ::card-file/invalid-card]
-                                ["{}" ::card-file/invalid-card]]]
+      (doseq [[row expected] [["{" {:type ::card-file/invalid-json}]
+                              [(str sample-row " {}") {:type ::card-file/invalid-json}]
+                              ["[]" {:type ::card-file/invalid-card}]
+                              ["{}" {:type ::card-file/invalid-card :field "id"}]]]
         (testing row
           (spit file (str sample-row "\r\n \t\r\n" row) :encoding "UTF-8")
           (let [error (try (card-file/read-cards file) nil
                            (catch clojure.lang.ExceptionInfo e e))]
-            (is (= {:type error-type :path (str file) :line 3}
-                   (select-keys (ex-data error) [:type :path :line])))
-            (is (some-> error ex-message (.contains (str file ":3:")))))))
+            (is (= (assoc expected :path (str file) :line 3) (ex-data error)))
+            (is (some-> error ex-message (.contains (str file ":3:"))))
+            (when (= row (str sample-row " {}"))
+              (is (thrown-with-msg? Exception #"(?i)extra data" (card-file/parse-card-line row)))
+              (is (re-find #"(?i)extra data" (ex-message error)))))))
       (spit file (str "\n" sample-row "\n \t\n") :encoding "UTF-8")
       (is (= ["Île"] (mapv :name (card-file/read-cards file))))
       (finally (.delete file)))))

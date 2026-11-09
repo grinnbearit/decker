@@ -15,10 +15,7 @@
 (defn parse-card-line
   "Decode one JSON object. Preserve textual collector numbers and face order."
   [line]
-  (let [card (try
-               (json/read-str line :extra-data-fn json/on-extra-throw)
-               (catch Exception e
-                 (throw (ex-info "Expected one complete JSON value" {:type ::invalid-json} e))))
+  (let [card (json/read-str line :extra-data-fn json/on-extra-throw)
         faces (get card "card_faces")]
     (when-not (map? card)
       (throw (ex-info "Expected a card object" {:type ::invalid-card})))
@@ -31,19 +28,22 @@
                 :collector-number (required-text card "collector_number")}
      :faces (mapv (fn [face] {:name (required-text face "name")}) faces)}))
 
+(defn- parse-row [path number line]
+  (try
+    (parse-card-line line)
+    (catch Exception cause
+      (throw (ex-info (str path ":" number ": " (ex-message cause))
+                      (merge {:type ::invalid-json :path (str path) :line number}
+                             (select-keys (ex-data cause) [:type :field]))
+                      cause)))))
+
 (defn read-cards
   "Read a JSONL file into a vector in file order, skipping blank lines.
   Bad rows throw ExceptionInfo with :path and the one-based physical :line."
   [path]
   (with-open [reader (io/reader path :encoding "UTF-8")]
     (into []
-          (keep-indexed
-           (fn [i line]
-             (when-not (str/blank? line)
-               (try
-                 (parse-card-line line)
-                 (catch clojure.lang.ExceptionInfo e
-                   (throw (ex-info (str path ":" (inc i) ": " (ex-message e))
-                                   (assoc (ex-data e) :path (str path) :line (inc i))
-                                   e)))))))
+          (keep-indexed (fn [i line]
+                          (when-not (str/blank? line)
+                            (parse-row path (inc i) line))))
           (line-seq reader))))

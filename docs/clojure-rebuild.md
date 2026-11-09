@@ -114,10 +114,12 @@ ID, name, language, printing coordinates, and ordered face names. Other fields
 are ignored for now. Collector numbers remain strings, including leading zeros
 and suffixes. A missing or null `card_faces` becomes an empty `:faces` vector.
 
-`read-cards` skips blank lines and realizes the vector before closing the
-reader. A malformed row raises `ex-info` with `:path`, physical `:line`
-(one-based), and the underlying cause. This function is intended for small,
-plain files; it does not decompress or filter the full snapshot.
+Scryfall import establishes the card shape; downstream functions can trust it.
+`parse-card-line` lets the JSON parser report syntax errors and checks the fields
+needed for lookup. `read-cards` adds the path and one-based physical line to a
+row error once, preserving its message and cause. It skips blank lines and
+realizes the vector before closing the reader. This function is intended for
+small, plain files; it does not decompress or filter the full snapshot.
 
 ## Local verification after switching to Leiningen
 
