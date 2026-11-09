@@ -1,6 +1,7 @@
 (ns decker.repl
   "Evaluate these examples individually while exploring decklists and card lookup."
-  (:require [decker.catalogue :as catalogue]
+  (:require [decker.card-file :as card-file]
+            [decker.catalogue :as catalogue]
             [decker.decklist :as decklist]))
 
 (comment
@@ -26,12 +27,11 @@
       {:message (ex-message error) :data (ex-data error)})))
 
 (comment
-  (def cards [{:id "island-55" :name "Island" :lang "en"
-               :printing {:set "rqs" :collector-number "55"}}])
+  (def cards (card-file/read-cards "test/fixtures/cards.jsonl"))
 
   (defn lookup [row]
     (catalogue/lookup-printing (first (decklist/parse-arena row)) cards))
 
-  (lookup "2 Island (RQS) 55")   ; one card, regardless of quantity
+  (:id (lookup "2 Island (RQS) 55")) ; => "island-55"
   (lookup "2 Island (RQS) 999")  ; throws: missing printing
   (lookup "2 Plains (RQS) 55"))  ; throws: printing belongs to Island

@@ -21,10 +21,11 @@ them. Compare parsed data and meaningful output fields, not JSON key order.
 
 1. **Baseline and parser — implemented.** Minimal `project.clj`, REPL
    examples, and separate MTGO/Arena parsers. Review the data shape before adding lookup.
-2. **Card data and exact lookup — in progress.** In-memory lookup of a single
-   Arena entry is implemented. Next, read `test/fixtures/cards.jsonl` into card
-   maps. Then stream JSONL/gzip snapshots while the reader is open, retaining
-   only needed cards and detecting malformed rows and damaged gzip input.
+2. **Card data and exact lookup — in progress.** The plain JSONL fixture now
+   feeds exact Arena lookup. Next, use those same ten cards to try Datalog and
+   compare how a printing lookup and a name query are expressed in Datalog and
+   SQL. This is a learning exercise; the choice of a persistent catalogue stays
+   open. Reading full JSONL/gzip snapshots with bounded memory is a later slice.
 3. **Printing selection and Arena output.** Add set ranges, exclusions, artwork
    cycling, stable ordering, and a thin command entry point. Complete the first
    offline workflow using existing snapshots and `sets.json`.
@@ -104,6 +105,19 @@ if only one name matches.
 Lookup accepts the full name or the first face's name. It collapses whitespace
 and lowercases with the root locale. This differs from Haskell's full Unicode
 case folding for cases such as `ß` versus `ss`.
+
+## Plain JSONL fixture reader
+
+`decker.card-file/parse-card-line` decodes one Scryfall object using
+[`clojure.data.json`](https://github.com/clojure/data.json). It retains the
+ID, name, language, printing coordinates, and ordered face names. Other fields
+are ignored for now. Collector numbers remain strings, including leading zeros
+and suffixes. A missing or null `card_faces` becomes an empty `:faces` vector.
+
+`read-cards` skips blank lines and realizes the vector before closing the
+reader. A malformed row raises `ex-info` with `:path`, physical `:line`
+(one-based), and the underlying cause. This function is intended for small,
+plain files; it does not decompress or filter the full snapshot.
 
 ## Local verification after switching to Leiningen
 

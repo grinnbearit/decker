@@ -5,8 +5,8 @@ objects, with reusable hosted artwork sheets.
 
 ## Incremental Clojure rebuild
 
-The `Clojure` branch parses decklists and looks up exact Arena printings in
-memory. Printing selection, downloads, image rendering, and TTS generation
+The `Clojure` branch parses decklists, reads plain JSONL card fixtures, and
+looks up exact Arena printings in memory. Printing selection, downloads, image rendering, and TTS generation
 still use the Haskell implementation described below.
 See [the rebuild plan](docs/clojure-rebuild.md) for the baseline and checkpoints.
 
@@ -41,14 +41,20 @@ Both functions accept text and return a vector of maps. Invalid input throws
 `ExceptionInfo` with a readable message and structured `ex-data`, including the
 source line when applicable. More examples are in [dev/decker/repl.clj](dev/decker/repl.clj).
 
-To look up a printing, pass one parsed Arena entry and a collection of cards:
+To look up a printing from the ten-card Scryfall fixture:
 
 ```clojure
-(require '[decker.catalogue :as catalogue])
-(def island {:name "Island" :lang "en" :printing {:set "rqs" :collector-number "55"}})
-(catalogue/lookup-printing (first (decklist/parse-arena "2 Island (RQS) 55")) [island])
-;; => the island map; the quantity stays on the deck entry
+(require '[decker.card-file :as card-file]
+         '[decker.catalogue :as catalogue])
+(def cards (card-file/read-cards "test/fixtures/cards.jsonl"))
+(def entry (first (decklist/parse-arena "2 Island (RQS) 55")))
+(:id (catalogue/lookup-printing entry cards))
+;; => "island-55"
 ```
+
+`read-cards` reads small, uncompressed UTF-8 files into a vector. It skips
+blank lines and reports the path and line number of a malformed record. Use
+`parse-card-line` to inspect one JSON object's conversion without opening a file.
 
 Lookup checks the English printing's set and collector number before comparing
 names. This lets it distinguish a missing printing from a name typo at a known
