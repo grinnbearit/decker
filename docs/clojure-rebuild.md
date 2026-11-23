@@ -22,11 +22,12 @@ them. Compare parsed data and meaningful output fields, not JSON key order.
 1. **Baseline and parser — implemented.** Minimal `project.clj`, REPL
    examples, and separate MTGO/Arena parsers. Review the data shape before adding lookup.
 2. **Card data and exact lookup — in progress.** The plain JSONL fixture now
-   feeds exact Arena lookup. The optional [Datomic experiment](datomic-experiment.md)
-   uses those same ten cards for a printing lookup, name search, and immutable
-   database values, with equivalent SQL examples. This is a learning exercise;
-   the choice of a persistent catalogue stays open. Reading full JSONL/gzip
-   snapshots with bounded memory is a later slice.
+   feeds exact Arena lookup through an in-memory Datomic catalogue. The optional
+   [Datomic walkthrough](datomic-experiment.md) uses those same ten cards for
+   printing lookup, name search, and immutable database values, with equivalent
+   SQL examples. Datomic is now part of the normal Clojure path; disk persistence,
+   snapshot refresh, and reading full JSONL/gzip snapshots with bounded memory
+   remain later slices.
 3. **Printing selection and Arena output.** Add set ranges, exclusions, artwork
    cycling, stable ordering, and a thin command entry point. Complete the first
    offline workflow using existing snapshots and `sets.json`.
@@ -96,12 +97,23 @@ Run `lein test`. To explore, run `lein repl` and evaluate the examples in
 
 ## Exact lookup in memory
 
-`(decker.catalogue/lookup-printing entry cards)` returns the original card map
-for a single English printing. Card maps use `:lang "en"`, `:name`, and the
-same `:printing` shape as the entry. Optional `:faces` are maps with `:name`.
-The caller keeps the quantity on the entry. No set metadata or file access is
-needed. Multiple English records at the same coordinates are ambiguous, even
-if only one name matches.
+`(decker.card-store/open-memory cards)` imports validated card maps into a fresh
+Datomic catalogue and returns a handle containing an immutable `:db` value.
+Pass that value to `(decker.catalogue/lookup-printing entry db)` to return a
+single English printing in the reader's normalized shape: `:id`, `:name`,
+`:lang`, `:printing`, and an ordered `:faces` vector. The caller keeps the quantity
+on the entry. Multiple English records at the same coordinates are ambiguous,
+even if only one name matches.
+
+The store owns schema, transactions, and the candidate query; the catalogue
+still owns name matching and domain errors. Faces are component entities with
+explicit positions, so Datomic's unordered reference collection does not lose
+their order or repeated names. The reader remains the validation boundary.
+
+Call `decker.card-store/close!` with the handle when finished, using `finally`
+in scripts. Database values must not be used after closing their catalogue.
+This API performs an initial import into memory; it does not update an existing
+snapshot or persist data across runs.
 
 Lookup accepts the full name or the first face's name. It collapses whitespace
 and lowercases with the root locale. This differs from Haskell's full Unicode
@@ -137,3 +149,8 @@ using the same override, covering both grammars and their shared input conventio
 On 2026-11-07, plain `lein test` passed all 13 parser and catalogue tests (78
 assertions) on the pinned Clojure 1.12.6 runtime. The version override is no
 longer needed locally.
+
+On 2026-11-23, the integrated in-memory Datomic catalogue passed `lein test`
+(20 tests, 110 assertions) and `lein with-profile +datomic test` (21 tests,
+123 assertions). A REPL run also verified fixture import, exact and first-face
+lookup, missing-printing and name-mismatch errors, and catalogue cleanup.

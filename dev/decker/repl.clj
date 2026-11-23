@@ -1,6 +1,7 @@
 (ns decker.repl
   "Evaluate these examples individually while exploring decklists and card lookup."
   (:require [decker.card-file :as card-file]
+            [decker.card-store :as store]
             [decker.catalogue :as catalogue]
             [decker.decklist :as decklist]))
 
@@ -28,10 +29,15 @@
 
 (comment
   (def cards (card-file/read-cards "test/fixtures/cards.jsonl"))
+  (def catalogue-store (store/open-memory cards))
+  (def db (:db catalogue-store))
 
   (defn lookup [row]
-    (catalogue/lookup-printing (first (decklist/parse-arena row)) cards))
+    (catalogue/lookup-printing (first (decklist/parse-arena row)) db))
 
   (:id (lookup "2 Island (RQS) 55")) ; => "island-55"
   (lookup "2 Island (RQS) 999")  ; throws: missing printing
-  (lookup "2 Plains (RQS) 55"))  ; throws: printing belongs to Island
+  (lookup "2 Plains (RQS) 55")  ; throws: printing belongs to Island
+
+  ;; Close after exploring; db cannot be queried after this.
+  (store/close! catalogue-store))

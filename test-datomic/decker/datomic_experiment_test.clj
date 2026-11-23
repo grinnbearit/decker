@@ -4,7 +4,8 @@
             [decker.card-file :as card-file]
             [decker.catalogue :as catalogue]
             [decker.decklist :as decklist]
-            [decker.datomic-experiment :as experiment]))
+            [decker.datomic-experiment :as experiment]
+            [decker.test-support :as support]))
 
 (deftest fixture-queries-and-database-values
   (let [client (experiment/memory-client)
@@ -16,8 +17,8 @@
         (d/transact conn {:tx-data experiment/schema})
         (let [{:keys [db-before db-after]} (d/transact conn {:tx-data transactions})
               entry (first (decklist/parse-arena "2 Island (RQS) 55"))]
-          (testing "the fixture query agrees with ordinary Clojure lookup"
-            (is (= #{[(:id (catalogue/lookup-printing entry cards)) "Island" "rqs" "55"]}
+          (testing "the learning query agrees with the integrated catalogue lookup"
+            (is (= #{[(:id (support/with-cards cards #(catalogue/lookup-printing entry %))) "Island" "rqs" "55"]}
                    (set (experiment/printings-at db-after "rqs" "55"))))
             (is (empty? (experiment/printings-at db-after "rqs" "999")))
             (is (empty? (experiment/printings-at db-after "rqs" "055")))

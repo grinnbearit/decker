@@ -1,13 +1,15 @@
 (ns decker.catalogue-test
   (:require [clojure.test :refer [deftest is testing]]
             [decker.catalogue :as catalogue]
-            [decker.decklist :as decklist]))
+            [decker.decklist :as decklist]
+            [decker.test-support :as support]))
 
-(def island {:id "island-55" :name "Island" :lang "en"
+(def island {:id "island-55" :name "Island" :lang "en" :faces []
              :printing {:set "rqs" :collector-number "55"}})
 
 (defn- lookup [row cards]
-  (catalogue/lookup-printing (first (decklist/parse-arena (str "Deck\n" row))) cards))
+  (support/with-cards cards
+    #(catalogue/lookup-printing (first (decklist/parse-arena (str "Deck\n" row))) %)))
 
 (defn- failure [row cards]
   (try (lookup row cards)
@@ -15,9 +17,9 @@
        (catch clojure.lang.ExceptionInfo e e)))
 
 (deftest exact-printing
-  (let [cards [(assoc-in island [:printing :set] "old")
-               (assoc-in island [:printing :collector-number] "055")
-               (assoc island :lang "fr" :name "Île")
+  (let [cards [(assoc (assoc-in island [:printing :set] "old") :id "old-island")
+               (assoc (assoc-in island [:printing :collector-number] "055") :id "island-055")
+               (assoc island :id "french-island" :lang "fr" :name "Île")
                island]]
     (is (= island (lookup "2 island (RQS) 55" cards))))
   (testing "an absent number is different from a number with the wrong name"
@@ -34,10 +36,10 @@
 (deftest only-one-english-card-can-match
   (is (= :missing-printing (:reason (ex-data (failure "1 Island (RQS) 55" [(assoc island :lang "fr")])))))
   (is (= :ambiguous-printing
-         (:reason (ex-data (failure "1 Island (RQS) 55" [island (assoc island :name "Plains")]))))))
+         (:reason (ex-data (failure "1 Island (RQS) 55" [island (assoc island :id "other" :name "Plains")]))))))
 
 (deftest multiface-names
-  (let [card {:name "Day // Night" :lang "en" :faces [{:name "Day"} {:name "Night"}]
+  (let [card {:id "double" :name "Day // Night" :lang "en" :faces [{:name "Day"} {:name "Night"}]
               :printing {:set "new" :collector-number "12a"}}]
     (is (= card (lookup "1 DAY // NIGHT (NEW) 12a" [card])))
     (is (= card (lookup "1 day (NEW) 12a" [card])))

@@ -1,5 +1,6 @@
 (ns decker.catalogue
-  (:require [clojure.string :as str])
+  (:require [clojure.string :as str]
+            [decker.card-store :as store])
   (:import [java.util Locale]))
 
 (defn- name-key [name]
@@ -11,14 +12,14 @@
                          problem))))
 
 (defn lookup-printing
-  "Return the English card for one parsed Arena entry, regardless of quantity.
-  Cards have :name, :lang and the same :printing map as an Arena entry
-  (lowercase :set, textual :collector-number). The first :faces name, when
+  "Return the English card for one parsed Arena entry from a catalogue database.
+  Quantity stays on the entry. Card maps have :id, :name, :lang, :printing and
+  :faces, matching the card reader's output. The first :faces name, when
   present, is also accepted. Lookup failures carry the source line in ex-data."
-  [{:keys [name printing] :as entry} cards]
+  [{:keys [name printing] :as entry} db]
   (when-not printing
     (lookup-error! entry {:reason :printing-required} "expected an exact printing"))
-  (let [[card another] (filter #(and (= "en" (:lang %)) (= printing (:printing %))) cards)]
+  (let [[card another] (store/printings-at db (:set printing) (:collector-number printing))]
     (cond
       (nil? card)
       (lookup-error! entry {:reason :missing-printing} "printing not found in English card data")

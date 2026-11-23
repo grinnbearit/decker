@@ -6,7 +6,8 @@ objects, with reusable hosted artwork sheets.
 ## Incremental Clojure rebuild
 
 The `Clojure` branch parses decklists, reads plain JSONL card fixtures, and
-looks up exact Arena printings in memory. Printing selection, downloads, image rendering, and TTS generation
+looks up exact Arena printings using in-memory Datomic. Printing selection,
+downloads, image rendering, and TTS generation
 still use the Haskell implementation described below.
 See [the rebuild plan](docs/clojure-rebuild.md) for the baseline and checkpoints.
 
@@ -45,12 +46,22 @@ To look up a printing from the ten-card Scryfall fixture:
 
 ```clojure
 (require '[decker.card-file :as card-file]
+         '[decker.card-store :as store]
          '[decker.catalogue :as catalogue])
 (def cards (card-file/read-cards "test/fixtures/cards.jsonl"))
 (def entry (first (decklist/parse-arena "2 Island (RQS) 55")))
-(:id (catalogue/lookup-printing entry cards))
+(def catalogue-store (store/open-memory cards))
+(:id (catalogue/lookup-printing entry (:db catalogue-store)))
 ;; => "island-55"
+
+;; When finished exploring:
+(store/close! catalogue-store)
 ```
+
+`open-memory` imports validated card maps into a fresh, temporary catalogue.
+Lookup takes its immutable `:db` value and returns the same card-map shape as
+the reader, including ordered faces. Close the catalogue after use; scripts
+should do this in `finally`. Disk persistence and snapshot refresh are later steps.
 
 `read-cards` reads small, uncompressed UTF-8 files into a vector. It skips
 blank lines and reports the path and line number of a malformed record. Use

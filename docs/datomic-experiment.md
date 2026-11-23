@@ -1,8 +1,9 @@
 # Ten cards in Datomic
 
 This is a learning experiment using the existing JSONL fixture. It runs in
-memory and leaves the ordinary Clojure catalogue in place. No server or account
-is needed. The optional Leiningen profile keeps Datomic out of normal runs.
+memory, with no server or account needed. Following the experiment, the Clojure
+catalogue now uses Datomic too. The optional Leiningen profile adds this standalone
+walkthrough and its tests; Datomic itself is a normal project dependency.
 
 ```sh
 lein with-profile +datomic run -m decker.datomic-experiment
@@ -34,6 +35,12 @@ The import projection trusts the card reader. It maps the six attributes in our
 experiment rather than serializing the original JSON. Full names and first-face
 aliases become normalized values of the multi-valued `:card/name-key` attribute.
 This set is for searching, not for preserving face order or rendering cards.
+
+The integrated catalogue in `src/clj/decker/card_store.clj` instead stores faces
+as component entities with explicit positions, then uses `pull` to reconstruct
+the reader's card maps. Name matching stays in `decker.catalogue`, preserving
+its error reporting and first-face rule. The experiment's alias query remains
+here as a separate comparison with SQL; name-based selection is still a later step.
 
 The two query values are deliberately visible in the source:
 
@@ -112,19 +119,25 @@ adopting persistent storage.
 
 ## Verified checkpoint
 
-On 2026-11-23, the normal suite passed 16 tests (96 assertions), and the Datomic
-profile passed 17 tests (109 assertions), on the project's Clojure 1.12.6 runtime.
+At the initial experiment checkpoint on 2026-11-23, the normal suite passed
+16 tests (96 assertions), and the Datomic profile passed 17 tests (109 assertions),
+on the project's Clojure 1.12.6 runtime.
 The command-line demo printed zero matches before import, then the Island
 printing and all five Plains printings. The SQL above was also executed against
 an in-memory SQLite database populated from the same fixture; exact lookup,
 name lookup, missing-printing results, and the first-face alias matched the
 expected Datomic results.
 
+After integrating Datomic into exact lookup, the normal suite passed 20 tests
+(110 assertions) and the experiment profile passed 21 tests (123 assertions).
+The new coverage checks card-map round trips, ordered faces with repeated names,
+independent catalogue lifetimes, and the existing lookup errors.
+
 Start the walkthrough with the schema, then the printing query, then the name
 query. The first comparison is concrete: SQL groups a card's scalar fields in a
 row; Datalog joins attribute facts using the repeated entity variable. After
 that, compare the multi-valued name attribute with SQL's separate alias table.
-Leave production storage and refresh decisions for a later checkpoint.
+Leave disk persistence and refresh decisions for a later checkpoint.
 
 References: [Datomic Local](https://docs.datomic.com/datomic-local.html),
 [database values and pull](https://docs.datomic.com/client-tutorial/read.html),

@@ -2,12 +2,14 @@
   (:require [clojure.test :refer [deftest is testing]]
             [decker.card-file :as card-file]
             [decker.catalogue :as catalogue]
-            [decker.decklist :as decklist])
+            [decker.decklist :as decklist]
+            [decker.test-support :as support])
   (:import [java.io File]))
 
 (deftest fixture-to-lookup
   (let [cards (card-file/read-cards "test/fixtures/cards.jsonl")
-        lookup #(catalogue/lookup-printing (first (decklist/parse-arena %)) cards)]
+        lookup #(support/with-cards cards
+                  (fn [db] (catalogue/lookup-printing (first (decklist/parse-arena %)) db)))]
     (is (vector? cards))
     (is (= 10 (count cards)))
     (is (= ["plains-old" "split"] (mapv :id [(first cards) (peek cards)])))
