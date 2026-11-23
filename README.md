@@ -60,6 +60,19 @@ Lookup checks the English printing's set and collector number before comparing
 names. This lets it distinguish a missing printing from a name typo at a known
 printing. A name mismatch reports the decklist line and the actual card name.
 
+### Datomic learning experiment
+
+The optional experiment imports the same ten-card fixture into an in-memory
+Datomic Local database:
+
+```sh
+lein with-profile +datomic run -m decker.datomic-experiment
+lein with-profile +datomic test
+```
+
+See [the walkthrough](docs/datomic-experiment.md) for REPL steps, the two Datalog
+queries, equivalent SQL, and the tradeoffs being explored.
+
 ### Haskell reference implementation
 
 The following commands and documentation describe the existing Haskell version,

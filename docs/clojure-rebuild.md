@@ -22,10 +22,11 @@ them. Compare parsed data and meaningful output fields, not JSON key order.
 1. **Baseline and parser — implemented.** Minimal `project.clj`, REPL
    examples, and separate MTGO/Arena parsers. Review the data shape before adding lookup.
 2. **Card data and exact lookup — in progress.** The plain JSONL fixture now
-   feeds exact Arena lookup. Next, use those same ten cards to try Datalog and
-   compare how a printing lookup and a name query are expressed in Datalog and
-   SQL. This is a learning exercise; the choice of a persistent catalogue stays
-   open. Reading full JSONL/gzip snapshots with bounded memory is a later slice.
+   feeds exact Arena lookup. The optional [Datomic experiment](datomic-experiment.md)
+   uses those same ten cards for a printing lookup, name search, and immutable
+   database values, with equivalent SQL examples. This is a learning exercise;
+   the choice of a persistent catalogue stays open. Reading full JSONL/gzip
+   snapshots with bounded memory is a later slice.
 3. **Printing selection and Arena output.** Add set ranges, exclusions, artwork
    cycling, stable ordering, and a thin command entry point. Complete the first
    offline workflow using existing snapshots and `sets.json`.
