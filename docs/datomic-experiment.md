@@ -31,7 +31,7 @@ same ID again addresses the existing entity. Set and collector number are search
 attributes, not a unique identity: two English records at the same coordinates
 must remain visible as ambiguous data. Collector numbers remain strings.
 
-The import projection trusts the card reader. It maps the six attributes in our
+The import projection trusts the normalized card shape. It maps the six attributes in our
 experiment rather than serializing the original JSON. Full names and first-face
 aliases become normalized values of the multi-valued `:card/name-key` attribute.
 This set is for searching, not for preserving face order or rendering cards.

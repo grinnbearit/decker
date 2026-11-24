@@ -1,5 +1,5 @@
 (ns decker.card-store
-  "An in-memory Datomic catalogue of validated card maps."
+  "An in-memory Datomic catalogue of normalized card maps."
   (:require [datomic.client.api :as d]))
 
 (def schema
@@ -36,7 +36,7 @@
   (d/delete-database client {:db-name "cards"}))
 
 (defn open-memory
-  "Import a small collection of validated cards into a fresh catalogue.
+  "Import a small collection of normalized cards into a fresh catalogue.
   Returns a handle with :db, an immutable database value. Call close! when done.
   This is an initial import, not an update or snapshot-refresh operation."
   [cards]

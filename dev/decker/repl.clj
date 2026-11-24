@@ -41,3 +41,13 @@
 
   ;; Close after exploring; db cannot be queried after this.
   (store/close! catalogue-store))
+
+(comment
+  ;; The reducer decides what to retain; this one keeps only a count.
+  (card-file/reduce-cards (fn [n _card] (inc n)) 0 "test/fixtures/cards.jsonl") ; => 10
+
+  ;; Stream the downloaded gzip snapshot with the same reducer.
+  (card-file/reduce-cards (fn [n _card] (inc n)) 0 "data/cards.jsonl.gz")
+
+  ;; Stop after the first card without processing the remaining rows.
+  (card-file/reduce-cards (fn [_ card] (reduced card)) nil "test/fixtures/cards.jsonl"))

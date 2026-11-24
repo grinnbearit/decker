@@ -1,49 +1,48 @@
 (ns decker.card-file
-  "Read small, plain UTF-8 Scryfall JSONL files into lookup-ready card maps."
+  "Stream UTF-8 Scryfall JSONL files as lookup-ready card maps."
   (:require [clojure.data.json :as json]
             [clojure.java.io :as io]
             [clojure.string :as str])
-  (:import [java.util Locale]))
-
-(defn- required-text [object field]
-  (let [value (get object field)]
-    (when-not (and (string? value) (not (str/blank? value)))
-      (throw (ex-info (str "Expected a nonblank string for " field)
-                      {:type ::invalid-card :field field})))
-    value))
+  (:import [java.util Locale]
+           [java.util.zip GZIPInputStream]))
 
 (defn parse-card-line
-  "Decode one JSON object. Preserve textual collector numbers and face order."
+  "Project one trusted snapshot row into a card map, preserving face order."
   [line]
-  (let [card (json/read-str line :extra-data-fn json/on-extra-throw)
-        faces (get card "card_faces")]
-    (when-not (map? card)
-      (throw (ex-info "Expected a card object" {:type ::invalid-card})))
-    (when-not (or (nil? faces) (vector? faces))
-      (throw (ex-info "Expected an array for card_faces" {:type ::invalid-card :field "card_faces"})))
-    {:id (required-text card "id")
-     :name (required-text card "name")
-     :lang (required-text card "lang")
-     :printing {:set (.toLowerCase ^String (required-text card "set") Locale/ROOT)
-                :collector-number (required-text card "collector_number")}
-     :faces (mapv (fn [face] {:name (required-text face "name")}) faces)}))
+  (let [card (json/read-str line)]
+    {:id (get card "id")
+     :name (get card "name")
+     :lang (get card "lang")
+     :printing {:set (.toLowerCase ^String (get card "set") Locale/ROOT)
+                :collector-number (get card "collector_number")}
+     :faces (mapv (fn [face] {:name (get face "name")}) (get card "card_faces"))}))
 
 (defn- parse-row [path number line]
   (try
     (parse-card-line line)
     (catch Exception cause
       (throw (ex-info (str path ":" number ": " (ex-message cause))
-                      (merge {:type ::invalid-json :path (str path) :line number}
-                             (select-keys (ex-data cause) [:type :field]))
+                      {:path (str path) :line number}
                       cause)))))
 
+(defn reduce-cards
+  "Reduce f over card maps in file order, starting with init.
+  Expect one JSON object per UTF-8 line, decompressing paths ending in .gz.
+  Retain no card collection beyond what f accumulates. Row failures carry :path
+  and one-based physical :line. Close the input on completion, failure, or reduced.
+  Early termination stops processing the remaining rows."
+  [f init path]
+  (with-open [input (io/input-stream path)
+              reader (io/reader (if (str/ends-with? (str path) ".gz")
+                                  (GZIPInputStream. input)
+                                  input)
+                                :encoding "UTF-8")]
+    (transduce (map-indexed (fn [i line] (parse-row path (inc i) line)))
+               (completing f)
+               init
+               (line-seq reader))))
+
 (defn read-cards
-  "Read a JSONL file into a vector in file order, skipping blank lines.
-  Bad rows throw ExceptionInfo with :path and the one-based physical :line."
+  "Read a small JSONL or .gz file into a vector. Use reduce-cards for large files."
   [path]
-  (with-open [reader (io/reader path :encoding "UTF-8")]
-    (into []
-          (keep-indexed (fn [i line]
-                          (when-not (str/blank? line)
-                            (parse-row path (inc i) line))))
-          (line-seq reader))))
+  (reduce-cards conj [] path))

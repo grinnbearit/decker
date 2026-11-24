@@ -5,7 +5,7 @@ objects, with reusable hosted artwork sheets.
 
 ## Incremental Clojure rebuild
 
-The `Clojure` branch parses decklists, reads plain JSONL card fixtures, and
+The `Clojure` branch parses decklists, streams plain or gzipped JSONL card data, and
 looks up exact Arena printings using in-memory Datomic. Printing selection,
 downloads, image rendering, and TTS generation
 still use the Haskell implementation described below.
@@ -58,14 +58,34 @@ To look up a printing from the ten-card Scryfall fixture:
 (store/close! catalogue-store)
 ```
 
-`open-memory` imports validated card maps into a fresh, temporary catalogue.
+`open-memory` imports normalized card maps into a fresh, temporary catalogue.
 Lookup takes its immutable `:db` value and returns the same card-map shape as
 the reader, including ordered faces. Close the catalogue after use; scripts
 should do this in `finally`. Disk persistence and snapshot refresh are later steps.
 
-`read-cards` reads small, uncompressed UTF-8 files into a vector. It skips
-blank lines and reports the path and line number of a malformed record. Use
-`parse-card-line` to inspect one JSON object's conversion without opening a file.
+`read-cards` collects a small UTF-8 JSONL file into a vector. For large files,
+use `reduce-cards` to accumulate only what you need:
+
+```clojure
+(card-file/reduce-cards (fn [n _card] (inc n)) 0 "test/fixtures/cards.jsonl")
+;; => 10
+
+;; Count the downloaded snapshot without collecting the cards:
+(card-file/reduce-cards (fn [n _card] (inc n)) 0 "data/cards.jsonl.gz")
+```
+
+Both functions expect one JSON object per line and decompress paths ending in
+`.gz`. They trust the snapshot's field structure; blank lines fail naturally in
+the JSON parser. Row decoding failures retain the path, physical line number,
+and original cause. The reader closes on completion, failure, or early termination
+with `reduced`. A full reduction also reads through the gzip integrity checks.
+`parse-card-line` still lets you inspect one JSON object's conversion directly.
+Batched Datomic import is the next step; `open-memory` still accepts a small
+collection of cards.
+
+The existing fetcher saves Scryfall's bytes directly. The planned Clojure fetcher
+will validate the snapshot contract before publishing a file; readers will
+continue to trust that contract. See [the rebuild plan](docs/clojure-rebuild.md#streaming-jsonl-reader).
 
 Lookup checks the English printing's set and collector number before comparing
 names. This lets it distinguish a missing printing from a name typo at a known
